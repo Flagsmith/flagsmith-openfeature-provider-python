@@ -21,16 +21,16 @@ pytest = "^8.0.2"
 ruff = "^0.2.2"
 pre-commit = "^3.6.2"
 
-# The OpenFeature Provider Conformance Suite (Appendix F). Optional, because
-# `openfeature-provider-tck` is not published to PyPI yet -- it lives in
-# open-feature/python-sdk-contrib under tools/openfeature-provider-tck. Install it from there
-# alongside this group to run tests/test_provider_conformance.py, which skips cleanly otherwise.
+# The OpenFeature Provider Conformance Suite (Appendix F). Optional, because `openfeature-tck` is
+# not published to PyPI yet -- it lives in open-feature/python-sdk-contrib under
+# tools/openfeature-tck, and needs its `compose` extra for the container harness. Install it from
+# there alongside this group to run tests/test_provider_conformance.py, which skips cleanly
+# otherwise.
 [tool.poetry.group.conformance]
 optional = true
 
 [tool.poetry.group.conformance.dependencies]
 pytest-bdd = "^8.0"
-testcontainers = "^4.0"
 
 [build-system]
 requires = ["poetry-core"]

@@ -4,63 +4,52 @@ The suite is Appendix F of the OpenFeature specification: the same Gherkin scena
 same canonical flag set, that every other language's provider TCK runs. See
 https://github.com/open-feature/spec/issues/417.
 
-**This module skips unless the TCK is installed.** `openfeature-provider-tck` is not on PyPI yet —
-it currently lives in `open-feature/python-sdk-contrib` under `tools/openfeature-provider-tck`. So
-the suite is opt-in rather than part of the default `pytest` run:
+**This module skips unless the TCK is installed.** `openfeature-tck` is not on PyPI yet -- it
+currently lives in `open-feature/python-sdk-contrib` under `tools/openfeature-tck`. So the suite is
+opt-in rather than part of the default `pytest` run:
 
-    pip install -e /path/to/python-sdk-contrib/tools/openfeature-provider-tck
-    pip install testcontainers
+    pip install -e /path/to/python-sdk-contrib/tools/openfeature-tck
     pytest tests/test_provider_conformance.py
 
 It skips cleanly otherwise, so it costs the normal test run nothing.
 
-The backend is a container: https://github.com/aepfli/flagsmith-tck-testbed — the Flagsmith Edge
-Proxy with a launchpad implementing the TCK's control API in place of the Flagsmith API. The
-evaluation engine under test is real; only the delivery of the environment document is synthetic.
+The backend is a container described by `tests/tck/docker-compose.yaml`:
+https://github.com/aepfli/flagsmith-tck-testbed -- the Flagsmith Edge Proxy with a launchpad
+implementing the TCK's control API in place of the Flagsmith API. The evaluation engine under test
+is real; only the delivery of the environment document is synthetic. The suite owns the stack: it
+starts Compose once, discovers the dynamically mapped host ports, builds the HTTP control against
+the control API and tears everything down.
 
-Results at the time of writing, out of 52 scenarios: **28 passed, 5 failed, 19 skipped**. The Go,
-Java and JavaScript Flagsmith providers score 31/2/19, 20/12/20 and 19/14/19 against the same
-container. The failures are summarised in the pull request that added this file; two of them are
-defects in this provider, and they are noted inline below.
+Results at the time of writing: **28 passed, 5 failed, 23 skipped** of 56. The Go, Java and JavaScript
+Flagsmith providers score 35/2/19, 24/12/20 and 19/14/23 against the same container. Two of the
+five failures are defects in this provider, and they are noted inline below.
 """
 
 from __future__ import annotations
 
-import os
-import typing
-
 import pytest
 
 pytest.importorskip(
-    "openfeature.contrib.tools.provider_tck",
+    "openfeature.contrib.tools.tck",
     reason=(
-        "openfeature-provider-tck is not installed. It is not published to PyPI yet; install it "
-        "from open-feature/python-sdk-contrib (tools/openfeature-provider-tck) to run the "
-        "conformance suite."
+        "openfeature-tck is not installed. It is not published to PyPI yet; install it from "
+        "open-feature/python-sdk-contrib (tools/openfeature-tck) to run the conformance suite."
     ),
 )
-pytest.importorskip(
-    "testcontainers", reason="testcontainers is required by the conformance suite"
-)
 
-from openfeature.contrib.tools.provider_tck import (  # noqa: E402
+from openfeature.contrib.tools.tck import (  # noqa: E402
     Capability,
-    HttpControl,
+    ComposeBackend,
     KnownDeviation,
+    RunningBackend,
     TckConfig,
     feature_paths,
 )
 from pytest_bdd import scenarios  # noqa: E402
-from testcontainers.core.container import DockerContainer  # noqa: E402
-from testcontainers.core.waiting_utils import wait_for_logs  # noqa: E402
 
 from flagsmith import Flagsmith  # noqa: E402
 
 from openfeature_flagsmith.provider import FlagsmithProvider  # noqa: E402
-
-TESTBED_IMAGE = os.environ.get(
-    "FLAGSMITH_TESTBED_IMAGE", "ghcr.io/aepfli/flagsmith-tck-testbed:latest"
-)
 
 # Fixed by the testbed. The control API has no way to communicate connection parameters -- POST
 # /start returns a bare 200 with no body -- so every adoption hardcodes these, exactly as a flagd
@@ -68,41 +57,25 @@ TESTBED_IMAGE = os.environ.get(
 SERVER_SIDE_KEY = "ser.provider-tck-server-key"
 
 PROXY_PORT = 8000
-CONTROL_PORT = 8080
 
 
 @pytest.fixture(scope="session")
-def testbed() -> typing.Iterator[DockerContainer]:
-    """Start the testbed once for the whole suite and never restart it.
-
-    Scenario isolation comes from the control API instead: the no-container-restart invariant
-    exists because dynamically mapped host ports do not survive a restart.
-    """
-    container = DockerContainer(TESTBED_IMAGE).with_exposed_ports(
-        PROXY_PORT, CONTROL_PORT
+def compose_backend() -> ComposeBackend:
+    """Describe the stack; the suite starts it, discovers its ports and tears it down."""
+    return ComposeBackend(
+        compose_file="tests/tck/docker-compose.yaml",
+        backend_ports=[PROXY_PORT],
+        startup_timeout=90.0,
     )
-    container.start()
-    try:
-        # The launchpad logs this once its HTTP server is up. That is readiness of the CONTROL API
-        # and says nothing about the backend -- the two deliberately differ, because the control
-        # API stays reachable while the backend is down during an outage scenario. The TCK calls
-        # POST /start before each scenario, and /start is the operation that must not return until
-        # the seeded flag state is actually being served.
-        wait_for_logs(container, "launchpad listening", timeout=90)
-        yield container
-    finally:
-        container.stop()
 
 
 @pytest.fixture(scope="session")
-def tck_config(testbed: DockerContainer) -> TckConfig:
-    host = testbed.get_container_host_ip()
-    evaluation_port = testbed.get_exposed_port(PROXY_PORT)
-    control_port = testbed.get_exposed_port(CONTROL_PORT)
-
+def tck_config(tck_backend: RunningBackend) -> TckConfig:
     # The Flagsmith SDK appends its own path segments, so this is the API root with a trailing
     # slash: remote evaluation requests "flags/" beneath it.
-    base_url = f"http://{host}:{evaluation_port}/api/v1/"
+    host = tck_backend.endpoint.host
+    port = tck_backend.endpoint.port(PROXY_PORT)
+    base_url = f"http://{host}:{port}/api/v1/"
 
     def new_provider() -> FlagsmithProvider:
         client = Flagsmith(environment_key=SERVER_SIDE_KEY, api_url=base_url)
@@ -114,13 +87,13 @@ def tck_config(testbed: DockerContainer) -> TckConfig:
         # Four providers for one product, split two-two on what a boolean flag *is* -- JavaScript
         # shares this default, Go and Java do not.
         #
-        # The canonical set models booleans as values and seeds every flag enabled, so the default
-        # would resolve boolean-zero-flag to True, which the falsy-value scenario exists to catch.
+        # The canonical set models booleans as values, so the default would resolve
+        # boolean-zero-flag to True, which the falsy-value scenario exists to catch.
         return FlagsmithProvider(client, use_boolean_config_value=True)
 
     return TckConfig(
         name="flagsmith-python-remote",
-        control=HttpControl(f"http://{host}:{control_port}"),
+        control=tck_backend.control,
         new_provider=new_provider,
         # Capability.VARIANTS is withheld: Flagsmith has no variant concept for a plain feature,
         # the evaluation response carries no variant key, and no seeding can produce one. That is
@@ -137,6 +110,22 @@ def tck_config(testbed: DockerContainer) -> TckConfig:
             Capability.TARGETING,
         },
         known_deviations=[
+            KnownDeviation(
+                capability=Capability.DISABLED_FLAGS,
+                issue="",
+                summary=(
+                    "A disabled flag raises FlagsmithProviderError with error code GENERAL rather "
+                    "than resolving to the caller default with no error code, so the scenario "
+                    "fails with GENERAL where it expects none. Neither configuration satisfies "
+                    "it: return_value_for_disabled_flags defaults to False and raises, and "
+                    "setting it True returns the configured value of the flag instead of the "
+                    "caller default, which the scenario also catches, because the configured "
+                    "value of each disabled flag differs from the default the scenario passes in. "
+                    "The Go and Java Flagsmith providers return the caller default with reason "
+                    "DISABLED and no error code, which is what the tag asserts, and both declare "
+                    "the capability. The JavaScript provider has the same defect as this one."
+                ),
+            ),
             KnownDeviation(
                 capability=Capability.NUMERIC_COERCION,
                 issue="",
