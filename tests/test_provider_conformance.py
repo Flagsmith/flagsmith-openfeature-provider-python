@@ -39,7 +39,9 @@ pytest.importorskip(
         "conformance suite."
     ),
 )
-pytest.importorskip("testcontainers", reason="testcontainers is required by the conformance suite")
+pytest.importorskip(
+    "testcontainers", reason="testcontainers is required by the conformance suite"
+)
 
 from openfeature.contrib.tools.provider_tck import (  # noqa: E402
     Capability,
@@ -76,7 +78,9 @@ def testbed() -> typing.Iterator[DockerContainer]:
     Scenario isolation comes from the control API instead: the no-container-restart invariant
     exists because dynamically mapped host ports do not survive a restart.
     """
-    container = DockerContainer(TESTBED_IMAGE).with_exposed_ports(PROXY_PORT, CONTROL_PORT)
+    container = DockerContainer(TESTBED_IMAGE).with_exposed_ports(
+        PROXY_PORT, CONTROL_PORT
+    )
     container.start()
     try:
         # The launchpad logs this once its HTTP server is up. That is readiness of the CONTROL API
