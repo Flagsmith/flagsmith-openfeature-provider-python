@@ -9,7 +9,7 @@ readme = "README.md"
 requires-python = ">=3.10,<4.0"
 dependencies = [
     "flagsmith (>=5.5.0,<7.0.0)",
-    "openfeature-sdk (>=0.9.0,<0.10.0)",
+    "openfeature-sdk (>=0.9.0,<0.11.0)",
 ]
 
 [tool.poetry]
@@ -20,6 +20,17 @@ packages = [{ include = "openfeature_flagsmith" }]
 pytest = "^8.0.2"
 ruff = "^0.2.2"
 pre-commit = "^3.6.2"
+
+# The OpenFeature Provider Conformance Suite (Appendix F). Optional, because
+# `openfeature-provider-tck` is not published to PyPI yet -- it lives in
+# open-feature/python-sdk-contrib under tools/openfeature-provider-tck. Install it from there
+# alongside this group to run tests/test_provider_conformance.py, which skips cleanly otherwise.
+[tool.poetry.group.conformance]
+optional = true
+
+[tool.poetry.group.conformance.dependencies]
+pytest-bdd = "^8.0"
+testcontainers = "^4.0"
 
 [build-system]
 requires = ["poetry-core"]
