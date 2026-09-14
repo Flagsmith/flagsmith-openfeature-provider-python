@@ -13,16 +13,12 @@ opt-in rather than part of the default `pytest` run:
 
 It skips cleanly otherwise, so it costs the normal test run nothing.
 
-The backend is a container described by `tests/tck/docker-compose.yaml`:
-https://github.com/aepfli/flagsmith-tck-testbed -- the Flagsmith Edge Proxy with a launchpad
-implementing the TCK's control API in place of the Flagsmith API. The evaluation engine under test
-is real; only the delivery of the environment document is synthetic. The suite owns the stack: it
-starts Compose once, discovers the dynamically mapped host ports, builds the HTTP control against
-the control API and tears everything down.
+The backend is a container described by `tests/tck/docker-compose.yaml`. It, and how the four
+language adoptions compare against it, are documented once in
+https://github.com/aepfli/flagsmith-tck-testbed rather than restated in each adoption.
 
-Results at the time of writing: **28 passed, 5 failed, 23 skipped** of 56. The Go, Java and JavaScript
-Flagsmith providers score 35/2/19, 24/12/20 and 19/14/23 against the same container. Two of the
-five failures are defects in this provider, and they are noted inline below.
+Results at the time of writing: **29 passed, 11 failed, 25 skipped**. The deviations below say
+which failures are defects in this provider and which are the backend's type system.
 """
 
 from __future__ import annotations
@@ -51,9 +47,7 @@ from flagsmith import Flagsmith  # noqa: E402
 
 from openfeature_flagsmith.provider import FlagsmithProvider  # noqa: E402
 
-# Fixed by the testbed. The control API has no way to communicate connection parameters -- POST
-# /start returns a bare 200 with no body -- so every adoption hardcodes these, exactly as a flagd
-# adoption hardcodes a port.
+# Fixed by the testbed, because the control API cannot hand connection parameters to a provider.
 SERVER_SIDE_KEY = "ser.provider-tck-server-key"
 
 PROXY_PORT = 8000
@@ -104,10 +98,16 @@ def tck_config(tck_backend: RunningBackend) -> TckConfig:
         # initialize/shutdown lifecycle the suite can assert against. Declaring them would make
         # those scenarios pass without the provider having done anything, and a vacuous pass is
         # worse than a skip.
+        # DISABLED_FLAGS and NUMERIC_COERCION are declared and both fail. This provider attempts
+        # each and gets it wrong -- it raises GENERAL for a disabled flag, and type-checks a float
+        # that Flagsmith stores as a string -- so the scenarios run and the failures stay in the
+        # results rather than being withheld into skips.
         capabilities={
             Capability.OBJECT,
             Capability.LARGE_INTEGERS,
             Capability.TARGETING,
+            Capability.DISABLED_FLAGS,
+            Capability.NUMERIC_COERCION,
         },
         known_deviations=[
             KnownDeviation(
