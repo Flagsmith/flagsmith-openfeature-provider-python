@@ -17,7 +17,7 @@ requires-poetry = ">=2.0"
 packages = [{ include = "openfeature_flagsmith" }]
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^8.0.2"
+pytest = "^9.0.0"
 ruff = "^0.2.2"
 pre-commit = "^3.6.2"
 
