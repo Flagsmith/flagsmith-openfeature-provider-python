@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.1](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/compare/v1.0.0...v1.0.1) (2026-12-04)
+
+
+### Other
+
+* Add Renovate with the shared preset ([#44](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/issues/44)) ([638a856](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/commit/638a85623665b86bd97d7b7173a3e12905fc4e69))
+* remove release-please workflow ([#41](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/issues/41)) ([eca398a](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/commit/eca398ac3dda7976607629bfe1258b4a738ad8ee))
+
+
+### Dependency Updates
+
+* Update dependency pytest to v9 [SECURITY] ([#45](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/issues/45)) ([3e5202f](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/commit/3e5202f2e5bd936b33a28b57f89a3b073c6f8f5e))
+
+
+### CI
+
+* Add explicit read-only GITHUB_TOKEN permissions to workflows ([#47](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/issues/47)) ([afd3921](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/commit/afd3921eb231bce16f948a38f4373163f42af8fb))
+* Publish from a protected environment and pin actions ([#48](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/issues/48)) ([5549ca7](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/commit/5549ca79d3cda974be91ba4af0bf80189e0d5d61))
+
 ## [1.0.0](https://github.com/Flagsmith/flagsmith-openfeature-provider-python/compare/v0.2.0...v1.0.0) (2026-08-07)
 
 
