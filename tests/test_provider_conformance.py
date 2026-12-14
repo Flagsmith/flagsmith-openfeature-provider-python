@@ -5,7 +5,7 @@ Opt-in: `openfeature-tck` is not on PyPI yet, so this skips unless it is install
 
     pytest tests/test_provider_conformance.py
 
-Backend and cross-language results: https://github.com/aepfli/flagsmith-tck-testbed
+Backend and cross-language results: https://github.com/Flagsmith/flagsmith-tck-testbed
 
 Current: 29 passed, 11 failed, 25 skipped.
 """
